@@ -1,9 +1,10 @@
 // FamilyGuard Web Dashboard - Centralized API Client
 // Standard ES Module: Secure In-Memory Token Management, Interception, and Automatic Refresh
 
+const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const DEFAULT_API_HOST = typeof window !== 'undefined' && window.location.port === '4000'
   ? window.location.origin
-  : 'http://localhost:4000';
+  : (isLocalhost ? 'http://localhost:4000' : 'https://familyguard-backend-hznm.onrender.com');
 
 export const API_BASE = (typeof window !== 'undefined' && window.__FG_API_BASE__)
   ? window.__FG_API_BASE__
