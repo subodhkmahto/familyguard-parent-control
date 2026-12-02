@@ -1,0 +1,20 @@
+{
+  "name": "familyguard-backend",
+  "version": "1.0.0",
+  "description": "FamilyGuard Secure Multi-Tenant Parental Safety Backend",
+  "main": "src/server.ts",
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/server.ts",
+    "test": "node --experimental-strip-types tests/backend.test.ts"
+  },
+  "keywords": [
+    "parental-control",
+    "child-safety",
+    "device-management",
+    "webrtc",
+    "security"
+  ],
+  "author": "FamilyGuard Team",
+  "license": "Commercial"
+}

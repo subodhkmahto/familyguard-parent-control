@@ -1,0 +1,11 @@
+{
+  "name": "familyguard-web",
+  "version": "1.0.0",
+  "description": "FamilyGuard Web Dashboard (All 17 Required Pages)",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": ["parental-safety", "dashboard", "child-protection"],
+  "author": "FamilyGuard Team",
+  "license": "Commercial"
+}

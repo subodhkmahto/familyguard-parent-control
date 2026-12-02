@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FamilyGuard — Commercial Parental Safety & Device Management</title>
+  <link rel="stylesheet" href="src/styles.css?v=2">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+  <!-- Sidebar with all required navigation pages -->
+  <aside class="sidebar" id="sidebar-nav">
+    <div class="brand">
+      <div class="brand-icon">🛡️</div>
+      <span>FamilyGuard</span>
+    </div>
+
+    <ul class="nav-links">
+      <li class="nav-item active" data-page="dashboard">📊 Family Dashboard</li>
+      <li class="nav-item" data-page="children">👶 Child Profiles</li>
+      <li class="nav-item" data-page="devices">📱 Registered Devices</li>
+      <li class="nav-item" data-page="device-details">🔍 Device Details</li>
+      <li class="nav-item" data-page="app-usage">📈 App Usage</li>
+      <li class="nav-item" data-page="screen-time">⏳ Screen Time</li>
+      <li class="nav-item" data-page="app-approvals">✅ App Approvals</li>
+      <li class="nav-item" data-page="location">📍 Live Location</li>
+      <li class="nav-item" data-page="gallery">🖼️ Gallery Sharing</li>
+      <li class="nav-item" data-page="sessions">🎥 Active Sessions</li>
+      <li class="nav-item" data-page="whatsapp">💬 Communication Safety</li>
+      <li class="nav-item" data-page="timeline">📜 Activity Timeline</li>
+      <li class="nav-item" data-page="permissions">🔐 Permissions & Privacy</li>
+      <li class="nav-item" data-page="billing">💳 Subscription & Billing</li>
+      <li class="nav-item" data-page="security">🛡️ Account Security</li>
+      <li class="nav-item" data-page="export-deletion">🗑️ Data Export & Deletion</li>
+      <li class="nav-item" data-page="auth" id="nav-auth-item" style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;">🚪 Parent Sign Out</li>
+    </ul>
+  </aside>
+
+  <!-- Main View Area -->
+  <div class="main-wrapper">
+    <header>
+      <div class="header-title">
+        <h1 id="page-title">Family Dashboard</h1>
+        <p id="page-subtitle">Real-time safety telemetry and device control</p>
+      </div>
+      <div class="user-badge">
+        <select id="family-selector" class="form-select" style="width: auto; padding: 0.35rem 0.6rem; font-size: 0.8rem; display: none;"></select>
+        <span class="status-pill status-danger" id="ws-indicator">○ WebSocket Disconnected</span>
+        <span style="font-weight: 600;" id="user-display">Not Signed In</span>
+      </div>
+    </header>
+
+    <main class="content-body" id="page-container">
+      <!-- Dynamic page templates rendered by app.js -->
+    </main>
+  </div>
+
+  <!-- Modal and Toast Portals -->
+  <div id="modal-container"></div>
+  <div id="toast-container"></div>
+
+  <script type="module" src="src/app.js?v=4"></script>
+</body>
+</html>

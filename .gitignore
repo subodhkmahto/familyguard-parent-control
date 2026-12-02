@@ -1,0 +1,9 @@
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+backend/uploads/
+android/.gradle/
+android/**/build/
+android/local.properties
+.DS_Store
