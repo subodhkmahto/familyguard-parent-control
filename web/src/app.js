@@ -131,6 +131,35 @@ window.__FG = {
     }
   },
 
+  async openCreateFamilyModal() {
+    openModal(
+      'Create Family Space',
+      `
+        <div class="form-group">
+          <label class="form-label">Family Name</label>
+          <input type="text" id="modal-family-name" class="form-input" placeholder="e.g. Mahto Family" required>
+        </div>
+      `,
+      async () => {
+        const name = document.getElementById('modal-family-name')?.value.trim();
+        if (!name) {
+          showToast('Please enter a family name', 'danger');
+          return;
+        }
+        try {
+          await ApiClient.post('/families', { name });
+          closeModal();
+          showToast(`Family "${name}" created`, 'success');
+          await loadFamilyMetadata();
+          navigateTo('dashboard');
+        } catch (e) {
+          showToast('Failed to create family: ' + e.message, 'danger');
+        }
+      },
+      'Create Family'
+    );
+  },
+
   async openAddChildModal() {
     openModal(
       'Add Supervised Child Profile',
@@ -472,7 +501,16 @@ window.__FG = {
 const pages = {
   // 1. Family Dashboard Overview
   dashboard: async () => {
-    if (!state.activeFamilyId) return renderEmpty('🏠', 'No Family Space', 'Please create or join a family space to begin.');
+    if (!state.activeFamilyId) {
+      return `
+        <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+          <div style="font-size: 3rem; margin-bottom: 0.75rem;">🏠</div>
+          <h3 style="margin-bottom: 0.5rem;">No Family Space</h3>
+          <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Please create a family space to begin supervising devices.</p>
+          <button class="btn btn-primary" onclick="window.__FG.openCreateFamilyModal()">+ Create Family Space</button>
+        </div>
+      `;
+    }
 
     try {
       const [devices, children, requests] = await Promise.all([
