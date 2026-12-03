@@ -11,6 +11,13 @@
 
   <!-- Sidebar with all required navigation pages -->
   <aside class="sidebar" id="sidebar-nav" style="display: none;">
+    <script>
+      try {
+        if (sessionStorage.getItem('fg_refresh_token')) {
+          document.getElementById('sidebar-nav').style.display = '';
+        }
+      } catch (_) {}
+    </script>
     <div class="brand">
       <div class="brand-icon">🛡️</div>
       <span>FamilyGuard</span>
