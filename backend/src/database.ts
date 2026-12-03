@@ -7,6 +7,35 @@ import { CONFIG } from './config.ts';
 export class Database {
   private static instance: DatabaseSync | null = null;
 
+  private static replicateToTurso(sql: string, params: any[]): void {
+    const tursoUrl = process.env.TURSO_DATABASE_URL;
+    const tursoToken = process.env.TURSO_AUTH_TOKEN;
+    if (!tursoUrl || !tursoToken) return;
+
+    const httpUrl = tursoUrl.replace(/^libsql:\/\//, 'https://') + '/v2/pipeline';
+    const args = params.map((p) => {
+      if (p === null || p === undefined) return { type: 'null' };
+      if (typeof p === 'number') return Number.isInteger(p) ? { type: 'integer', value: String(p) } : { type: 'float', value: p };
+      return { type: 'text', value: String(p) };
+    });
+
+    fetch(httpUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tursoToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        requests: [
+          { type: 'execute', stmt: { sql, args } },
+          { type: 'close' },
+        ],
+      }),
+    }).catch((err) => {
+      console.warn('[Turso Replication Warning]', err?.message || err);
+    });
+  }
+
   public static getDb(customPath?: string): DatabaseSync {
     if (!Database.instance) {
       const dbPath = customPath || CONFIG.DB_PATH;
@@ -18,6 +47,21 @@ export class Database {
       const db = new DatabaseSync(dbPath);
       // Enable foreign keys and WAL mode
       db.exec('PRAGMA foreign_keys = ON;');
+
+      if (process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN) {
+        const origPrepare = db.prepare.bind(db);
+        (db as any).prepare = (sql: string) => {
+          const stmt = origPrepare(sql);
+          const origRun = stmt.run.bind(stmt);
+          stmt.run = (...args: any[]) => {
+            const res = origRun(...args);
+            Database.replicateToTurso(sql, args);
+            return res;
+          };
+          return stmt;
+        };
+      }
+
       Database.instance = db;
       Database.migrate(db);
     }
