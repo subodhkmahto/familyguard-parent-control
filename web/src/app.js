@@ -678,7 +678,7 @@ const pages = {
               <h3>Registered Child Devices</h3>
               <p style="font-size: 0.85rem; color: var(--text-muted);">Real-time device inventory and battery telemetry.</p>
             </div>
-            <button class="btn btn-outline" onclick="navigateTo('children')">Pair New Device</button>
+            <button class="btn btn-outline" onclick="window.__FG.navigateTo('children')">Pair New Device</button>
           </div>
 
           ${devices.length === 0 ? renderEmpty('📱', 'No Devices Paired', 'Pair a child device from the Child Profiles page to view hardware and status.') : `
@@ -1371,6 +1371,9 @@ export async function navigateTo(pageKey) {
 }
 
 window.reloadCurrentPage = () => navigateTo(state.currentPage);
+window.navigateTo = navigateTo;
+window.__FG = window.__FG || {};
+window.__FG.navigateTo = navigateTo;
 
 // Session & Family Metadata Loader
 async function loadFamilyMetadata() {
