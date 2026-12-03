@@ -33,7 +33,7 @@ class FamilyGuardSupervisionService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (_: SecurityException) {
+        } catch (_: Exception) {
             stopSelf()
             return START_NOT_STICKY
         }
