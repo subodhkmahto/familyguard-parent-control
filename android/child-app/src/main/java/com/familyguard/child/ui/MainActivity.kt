@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             FamilyGuardChildTheme {
                 val navController = rememberNavController()
-                NavHost(navController = navController, startDestination = "dashboard") {
+                NavHost(navController = navController, startDestination = "pairing") {
                     composable("onboarding") {
                         ChildOnboardingScreen(
                             onProceedToPairing = { navController.navigate("pairing") }
