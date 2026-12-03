@@ -1317,7 +1317,12 @@ async function loadFamilyMetadata() {
     const families = await ApiClient.get('/families');
     state.families = families;
     if (families.length > 0) {
-      state.activeFamilyId = families[0].id;
+      let savedFamilyId = null;
+      try { savedFamilyId = sessionStorage.getItem('fg_active_family_id'); } catch (_) {}
+      const matched = savedFamilyId && families.find(f => f.id === savedFamilyId);
+      state.activeFamilyId = matched ? matched.id : families[0].id;
+      try { sessionStorage.setItem('fg_active_family_id', state.activeFamilyId); } catch (_) {}
+
       const selector = document.getElementById('family-selector');
       if (selector) {
         selector.style.display = 'inline-block';
@@ -1327,9 +1332,13 @@ async function loadFamilyMetadata() {
 
       // Connect WebSocket for active family
       wsClient.connect(state.activeFamilyId);
+    } else {
+      state.activeFamilyId = null;
+      try { sessionStorage.removeItem('fg_active_family_id'); } catch (_) {}
     }
   } catch (e) {
     console.error('Failed to load families:', e);
+    showToast('Could not load family data: ' + e.message, 'danger');
   }
 }
 
