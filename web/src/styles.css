@@ -456,6 +456,20 @@ th {
     padding: 1rem;
   }
 
+  .modal-content,
+  .modal-box {
+    width: 94% !important;
+    max-width: 94vw !important;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 1.1rem !important;
+  }
+
+  #family-selector {
+    max-width: 100%;
+    width: 100%;
+  }
+
   table {
     display: block;
     width: 100%;
