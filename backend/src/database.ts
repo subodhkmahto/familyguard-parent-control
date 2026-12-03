@@ -55,7 +55,9 @@ export class Database {
           const origRun = stmt.run.bind(stmt);
           stmt.run = (...args: any[]) => {
             const res = origRun(...args);
-            Database.replicateToTurso(sql, args);
+            if (!Database.isHydrating) {
+              Database.replicateToTurso(sql, args);
+            }
             return res;
           };
           return stmt;
@@ -72,7 +74,82 @@ export class Database {
     return Database.instance;
   }
 
+  private static isHydrating: boolean = false;
   private static lastMigrationSql: string = '';
+
+  public static async hydrateFromTurso(): Promise<void> {
+    const tursoUrl = process.env.TURSO_DATABASE_URL;
+    const tursoToken = process.env.TURSO_AUTH_TOKEN;
+    if (!tursoUrl || !tursoToken) return;
+
+    const db = Database.getDb();
+    const tables = [
+      'users',
+      'families',
+      'family_members',
+      'refresh_tokens',
+      'email_otps',
+      'child_profiles',
+      'devices',
+      'pairing_sessions',
+      'screen_time_policies',
+      'app_rules',
+      'app_approval_requests',
+      'app_usage_records',
+      'location_records',
+      'geofences',
+      'shared_media_items',
+      'live_sessions',
+    ];
+
+    const httpUrl = tursoUrl.replace(/^libsql:\/\//, 'https://') + '/v2/pipeline';
+    const requests: any[] = tables.map((t) => ({ type: 'execute', stmt: { sql: `SELECT * FROM ${t}` } }));
+    requests.push({ type: 'close' });
+
+    try {
+      const resp = await fetch(httpUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tursoToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests }),
+      });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as any;
+      if (!data?.results) return;
+
+      Database.isHydrating = true;
+      db.exec('PRAGMA foreign_keys = OFF;');
+      for (let i = 0; i < tables.length; i++) {
+        const res = data.results[i];
+        if (res?.type !== 'ok') continue;
+        const result = res.response?.result;
+        const cols = (result?.cols || []).map((c: any) => c.name);
+        const rows = result?.rows || [];
+        if (cols.length === 0 || rows.length === 0) continue;
+
+        const placeholders = cols.map(() => '?').join(', ');
+        const insertSql = `INSERT OR IGNORE INTO ${tables[i]} (${cols.join(', ')}) VALUES (${placeholders})`;
+        const stmt = db.prepare(insertSql);
+        for (const row of rows) {
+          const values = row.map((cell: any) => {
+            if (!cell || cell.type === 'null') return null;
+            if (cell.type === 'integer') return parseInt(cell.value, 10);
+            if (cell.type === 'float') return Number(cell.value);
+            return cell.value;
+          });
+          stmt.run(...values);
+        }
+      }
+      db.exec('PRAGMA foreign_keys = ON;');
+      console.log('[Turso] Hydrated local SQLite state from Turso Cloud');
+    } catch (err: any) {
+      console.warn('[Turso Hydration Warning]', err?.message || err);
+    } finally {
+      Database.isHydrating = false;
+    }
+  }
 
   private static replicateSchemaToTurso(): void {
     const tursoUrl = process.env.TURSO_DATABASE_URL;

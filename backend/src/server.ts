@@ -6,8 +6,9 @@ import { CONFIG } from './config.ts';
 import { Database } from './database.ts';
 
 export function createServer(): http.Server {
-  // Initialize Database
+  // Initialize Database & hydrate from Turso if configured
   Database.getDb();
+  Database.hydrateFromTurso().catch(() => {});
 
   const server = http.createServer((req, res) => {
     ApiRouter.handle(req, res);
