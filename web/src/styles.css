@@ -392,17 +392,20 @@ th {
 
 /* Responsive Layout (Tablet & Mobile) */
 @media (max-width: 900px) {
+  html,
   body {
-    flex-direction: column;
-    height: auto;
+    flex-direction: column !important;
+    height: auto !important;
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
   }
 
   .sidebar {
-    width: 100%;
-    height: auto;
-    position: static;
+    width: 100% !important;
+    min-width: 100% !important;
+    height: auto !important;
+    position: static !important;
     padding: 0.75rem 1rem;
     flex-direction: column;
   }
@@ -429,19 +432,31 @@ th {
   }
 
   .main-wrapper {
-    width: 100%;
-    margin-left: 0;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin-left: 0 !important;
   }
 
   .top-header {
-    flex-wrap: wrap;
-    gap: 0.75rem;
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 0.65rem;
     padding: 0.85rem 1rem;
+  }
+
+  .top-header > div:last-child {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
   }
 
   .content-area,
   #page-container {
     padding: 1rem;
+    overflow-x: hidden;
   }
 }
 
