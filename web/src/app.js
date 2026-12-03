@@ -1199,9 +1199,20 @@ const pages = {
         </table>
 
         <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-top: 1.25rem; margin-bottom: 1.25rem;">
-          <strong style="color: var(--text-main);">Credential Management Policy</strong>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
-            Parent master authentication is verified via scrypt-hashed credentials. Self-service password modification and multi-factor authentication endpoints are not provisioned on the backend API in this milestone.
+          <strong style="color: var(--text-main);">Change Password</strong>
+          <form onsubmit="window.__FG.handleChangePassword(event)" style="margin-top: 0.75rem; max-width: 380px;">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <input type="password" id="sec-current-password" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password (min 8 chars)</label>
+              <input type="password" id="sec-new-password" class="form-input" minlength="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Update Password</button>
+          </form>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">
+            Credential Management Policy: Parent authentication uses scrypt-hashed credentials.
           </p>
         </div>
 
@@ -1606,6 +1617,19 @@ window.__FG = {
       document.getElementById('login-form').style.display = 'block';
     } catch (err) {
       showToast('Password reset failed: ' + err.message, 'danger');
+    }
+  },
+
+  async handleChangePassword(e) {
+    e.preventDefault();
+    const currentPassword = document.getElementById('sec-current-password')?.value;
+    const newPassword = document.getElementById('sec-new-password')?.value;
+    try {
+      const res = await ApiClient.post('/auth/change-password', { currentPassword, newPassword });
+      showToast(res.message || 'Password updated! Please sign in again.', 'success');
+      window.__FG.signOut();
+    } catch (err) {
+      showToast('Failed to update password: ' + err.message, 'danger');
     }
   },
 

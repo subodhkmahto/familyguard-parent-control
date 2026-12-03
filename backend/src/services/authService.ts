@@ -106,6 +106,24 @@ export class AuthService {
     return this.register(email, passwordPlain, name, 'PARENT');
   }
 
+  static changePassword(userId: string, currentPassword: string, newPassword: string): { success: boolean; message: string } {
+    if (!currentPassword || !newPassword || newPassword.length < 8) {
+      throw new Error('Current password and new password (min 8 chars) are required');
+    }
+    const db = Database.getDb();
+    const row = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(userId) as any;
+    if (!row) {
+      throw new Error('User not found');
+    }
+    if (!CryptoUtil.verifyPassword(currentPassword, row.password_hash)) {
+      throw new Error('Current password is incorrect');
+    }
+    const newHash = CryptoUtil.hashPassword(newPassword);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, userId);
+    this.revokeAllUserTokens(userId);
+    return { success: true, message: 'Password updated successfully. Please sign in again.' };
+  }
+
   static resetPasswordWithOtp(email: string, otp: string, newPassword: string): { success: boolean; message: string } {
     if (!newPassword || newPassword.length < 8) {
       throw new Error('New password must be at least 8 characters');

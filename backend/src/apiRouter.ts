@@ -226,6 +226,12 @@ export class ApiRouter {
         return;
       }
 
+      if (pathname === '/api/v1/auth/change-password' && method === 'POST') {
+        const result = AuthService.changePassword(userId, body.currentPassword, body.newPassword);
+        this.sendJson(res, 200, result);
+        return;
+      }
+
       if (pathname === '/api/v1/families' && method === 'GET') {
         const families = FamilyService.getFamiliesForUser(parentUser.sub);
         this.sendJson(res, 200, families);

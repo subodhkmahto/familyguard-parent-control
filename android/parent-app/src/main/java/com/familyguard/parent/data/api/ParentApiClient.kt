@@ -11,7 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 object ParentApiClient {
-    private var baseUrl: String = "http://10.0.2.2:4000/api/v1"
+    private var baseUrl: String = "https://familyguard-backend-hznm.onrender.com/api/v1"
     private var accessToken: String? = null
     private val client = OkHttpClient.Builder().build()
     private val json = Json { ignoreUnknownKeys = true }
