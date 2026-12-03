@@ -447,6 +447,7 @@ window.__FG = {
     event.preventDefault();
     const name = document.getElementById('reg-name')?.value.trim();
     const email = document.getElementById('reg-email')?.value.trim();
+    const otp = document.getElementById('reg-otp')?.value.trim();
     const password = document.getElementById('reg-password')?.value;
 
     if (!name || !email || !password) {
@@ -1239,7 +1240,32 @@ const pages = {
           <label class="form-label">Password</label>
           <input type="password" id="login-password" class="form-input" placeholder="Enter secure password" required>
         </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Sign In</button>
+        <div style="text-align: right; margin-bottom: 0.75rem;">
+          <a href="#" style="font-size: 0.8rem; color: var(--primary); text-decoration: none;" onclick="event.preventDefault(); document.getElementById('login-form').style.display='none'; document.getElementById('forgot-form').style.display='block';">Forgot Password?</a>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.25rem;">Sign In</button>
+      </form>
+
+      <form id="forgot-form" style="display: none;" onsubmit="window.__FG.handleForgotPassword(event)">
+        <div class="form-group">
+          <label class="form-label">Registered Email Address</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="email" id="forgot-email" class="form-input" placeholder="parent@familyguard.io" required>
+            <button type="button" class="btn btn-outline" style="white-space: nowrap;" onclick="window.__FG.sendAuthOtp('RESET')">Send OTP</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">6-Digit Email OTP</label>
+          <input type="text" id="forgot-otp" class="form-input" placeholder="123456" maxlength="6" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input type="password" id="forgot-new-password" class="form-input" placeholder="Min 8 chars" minlength="8" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Reset Password</button>
+        <div style="text-align: center; margin-top: 0.75rem;">
+          <a href="#" style="font-size: 0.8rem; color: var(--text-muted); text-decoration: none;" onclick="event.preventDefault(); document.getElementById('forgot-form').style.display='none'; document.getElementById('login-form').style.display='block';">Back to Sign In</a>
+        </div>
       </form>
 
       <form id="reg-form" style="display: none;" onsubmit="window.__FG.handleRegister(event)">
@@ -1249,13 +1275,20 @@ const pages = {
         </div>
         <div class="form-group">
           <label class="form-label">Email Address</label>
-          <input type="email" id="reg-email" class="form-input" placeholder="sarah@familyguard.io" required>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="email" id="reg-email" class="form-input" placeholder="sarah@familyguard.io" required>
+            <button type="button" class="btn btn-outline" style="white-space: nowrap;" onclick="window.__FG.sendAuthOtp('REGISTER')">Send OTP</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Verification OTP</label>
+          <input type="text" id="reg-otp" class="form-input" placeholder="6-digit OTP from email" maxlength="6">
         </div>
         <div class="form-group">
           <label class="form-label">Password</label>
           <input type="password" id="reg-password" class="form-input" placeholder="Min 8 chars" minlength="8" required>
         </div>
-        <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 0.5rem;">Create Parent Account</button>
+        <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 0.5rem;">Verify & Create Account</button>
       </form>
 
       <div style="display: flex; align-items: center; margin: 1.25rem 0; gap: 0.75rem;">
@@ -1456,6 +1489,36 @@ window.__FG = {
       }
     } catch (e) {
       showToast('Failed to initialize Google Sign-In: ' + e.message, 'danger');
+    }
+  },
+
+  async sendAuthOtp(purpose) {
+    const emailInput = document.getElementById(purpose === 'RESET' ? 'forgot-email' : 'reg-email');
+    const email = emailInput?.value.trim();
+    if (!email) {
+      showToast('Please enter your email address first', 'warning');
+      return;
+    }
+    try {
+      const res = await ApiClient.post('/auth/send-otp', { email, purpose });
+      showToast(res.message || 'OTP sent to your email', 'success');
+    } catch (e) {
+      showToast('Failed to send OTP: ' + e.message, 'danger');
+    }
+  },
+
+  async handleForgotPassword(e) {
+    e.preventDefault();
+    const email = document.getElementById('forgot-email')?.value.trim();
+    const otp = document.getElementById('forgot-otp')?.value.trim();
+    const newPassword = document.getElementById('forgot-new-password')?.value;
+    try {
+      const res = await ApiClient.post('/auth/forgot-password', { email, otp, newPassword });
+      showToast(res.message || 'Password reset successfully', 'success');
+      document.getElementById('forgot-form').style.display = 'none';
+      document.getElementById('login-form').style.display = 'block';
+    } catch (err) {
+      showToast('Password reset failed: ' + err.message, 'danger');
     }
   },
 

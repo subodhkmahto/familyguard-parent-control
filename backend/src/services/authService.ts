@@ -2,9 +2,81 @@
 import { Database } from '../database.ts';
 import { CryptoUtil } from '../crypto.ts';
 import { CONFIG } from '../config.ts';
+import { EmailService } from './emailService.ts';
 import type { User, UserRole } from '../types.ts';
 
+const otpStore = new Map<string, { code: string; purpose: 'REGISTER' | 'RESET'; expiresAt: number }>();
+
 export class AuthService {
+  static async sendOtp(email: string, purpose: 'REGISTER' | 'RESET'): Promise<{ success: boolean; message: string }> {
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
+      throw new Error('Valid email address is required');
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const db = Database.getDb();
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+
+    if (purpose === 'REGISTER' && existing) {
+      throw new Error('Email is already registered');
+    }
+    if (purpose === 'RESET' && !existing) {
+      throw new Error('No account found with this email');
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    otpStore.set(`${purpose}:${normalizedEmail}`, {
+      code,
+      purpose,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+
+    await EmailService.sendOtpEmail(normalizedEmail, code, purpose);
+    return { success: true, message: `OTP sent to ${normalizedEmail}` };
+  }
+
+  static verifyOtp(email: string, otp: string, purpose: 'REGISTER' | 'RESET'): boolean {
+    const normalizedEmail = email.trim().toLowerCase();
+    const key = `${purpose}:${normalizedEmail}`;
+    const entry = otpStore.get(key);
+    if (!entry || entry.expiresAt < Date.now() || entry.code !== String(otp).trim()) {
+      throw new Error('Invalid or expired OTP');
+    }
+    otpStore.delete(key);
+    return true;
+  }
+
+  static registerWithOtp(
+    email: string,
+    passwordPlain: string,
+    name: string,
+    otp?: string
+  ): { user: User; accessToken: string; refreshToken: string } {
+    const smtpConfigured = Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+    if (smtpConfigured || otp) {
+      if (!otp) {
+        throw new Error('Email OTP is required to register');
+      }
+      this.verifyOtp(email, otp, 'REGISTER');
+    }
+    return this.register(email, passwordPlain, name, 'PARENT');
+  }
+
+  static resetPasswordWithOtp(email: string, otp: string, newPassword: string): { success: boolean; message: string } {
+    if (!newPassword || newPassword.length < 8) {
+      throw new Error('New password must be at least 8 characters');
+    }
+    this.verifyOtp(email, otp, 'RESET');
+    const normalizedEmail = email.trim().toLowerCase();
+    const db = Database.getDb();
+    const userRow = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail) as any;
+    if (!userRow) {
+      throw new Error('User not found');
+    }
+    const newHash = CryptoUtil.hashPassword(newPassword);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, userRow.id);
+    this.revokeAllUserTokens(userRow.id);
+    return { success: true, message: 'Password reset successfully. Please sign in.' };
+  }
   static register(email: string, passwordPlain: string, name: string, role: UserRole = 'PARENT'): { user: User; accessToken: string; refreshToken: string } {
     const db = Database.getDb();
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);

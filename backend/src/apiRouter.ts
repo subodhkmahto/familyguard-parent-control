@@ -38,8 +38,21 @@ export class ApiRouter {
       const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
 
       // 1. PUBLIC AUTH ROUTES
+      if (pathname === '/api/v1/auth/send-otp' && method === 'POST') {
+        const purpose = body.purpose === 'RESET' ? 'RESET' : 'REGISTER';
+        const result = await AuthService.sendOtp(body.email, purpose);
+        this.sendJson(res, 200, result);
+        return;
+      }
+
+      if (pathname === '/api/v1/auth/forgot-password' && method === 'POST') {
+        const result = AuthService.resetPasswordWithOtp(body.email, body.otp, body.newPassword);
+        this.sendJson(res, 200, result);
+        return;
+      }
+
       if (pathname === '/api/v1/auth/register' && method === 'POST') {
-        const result = AuthService.register(body.email, body.password, body.name, body.role || 'PARENT');
+        const result = AuthService.registerWithOtp(body.email, body.password, body.name, body.otp);
         AuditService.log('GLOBAL', 'PARENT', result.user.id, 'USER_REGISTER', `User ${body.email} registered`, ip);
         this.sendJson(res, 201, result);
         return;
