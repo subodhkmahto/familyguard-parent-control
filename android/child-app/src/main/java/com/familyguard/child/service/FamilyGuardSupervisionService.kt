@@ -1,11 +1,17 @@
 package com.familyguard.child.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.BatteryManager
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.familyguard.child.FamilyGuardChildApp
 import com.familyguard.child.ui.MainActivity
 import kotlinx.coroutines.*
@@ -19,11 +25,27 @@ class FamilyGuardSupervisionService : Service() {
         val notification = createSupervisionNotification()
         startForeground(NOTIFICATION_ID, notification)
 
-        // Launch periodic heartbeat and status reporting
+        // Launch periodic heartbeat and location reporting
         serviceScope.launch {
             while (isActive) {
-                ChildApiClient.sendHeartbeat()
-                delay(60_000) // 1 minute heartbeat
+                try {
+                    val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                    val battery = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 85
+                    val isCharging = bm?.isCharging ?: false
+                    ChildApiClient.sendHeartbeat(battery, isCharging)
+
+                    val hasFine = ContextCompat.checkSelfPermission(this@FamilyGuardSupervisionService, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val hasCoarse = ContextCompat.checkSelfPermission(this@FamilyGuardSupervisionService, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (hasFine || hasCoarse) {
+                        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                        val loc = lm?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                            ?: lm?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                        if (loc != null) {
+                            ChildApiClient.reportLocation(loc.latitude, loc.longitude, loc.accuracy.toDouble())
+                        }
+                    }
+                } catch (_: Exception) {}
+                delay(30_000) // 30 second telemetry interval
             }
         }
 

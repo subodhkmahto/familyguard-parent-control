@@ -30,7 +30,15 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("pairing") {
                         ChildPairingScreen(
-                            onPairingSuccess = { navController.navigate("dashboard") }
+                            onPairingSuccess = {
+                                val svcIntent = android.content.Intent(this@MainActivity, com.familyguard.child.service.FamilyGuardSupervisionService::class.java)
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                    startForegroundService(svcIntent)
+                                } else {
+                                    startService(svcIntent)
+                                }
+                                navController.navigate("dashboard")
+                            }
                         )
                     }
                     composable("dashboard") {
