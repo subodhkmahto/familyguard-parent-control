@@ -197,7 +197,7 @@ window.__FG = {
   async openPairDeviceModal(childId, childName) {
     try {
       const pairing = await ApiClient.post(`/families/${state.activeFamilyId}/children/${childId}/pair`, {});
-      const code = pairing.code || pairing.pairingCode || '------';
+      const code = pairing.session?.pairingCode || pairing.pairingCode || pairing.code || '------';
       const pairLink = `${window.location.origin}/?pair=${encodeURIComponent(code)}&family=${encodeURIComponent(state.activeFamilyId)}`;
       const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(pairLink)}`;
       openModal(
