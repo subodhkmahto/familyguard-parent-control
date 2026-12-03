@@ -941,7 +941,7 @@ const pages = {
           <div style="background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 2rem; margin: 1.5rem 0; text-align: center;">
             <div style="font-size: 3rem; margin-bottom: 0.5rem;">📍</div>
             <div style="font-size: 1.5rem; font-weight: 700;" id="live-coords">
-              ${loc ? `${loc.latitude.toFixed(4)}° N, ${loc.longitude.toFixed(4)}° E` : 'No Coordinates Ingested'}
+              ${loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number' ? `${loc.latitude.toFixed(4)}° N, ${loc.longitude.toFixed(4)}° E` : 'No Coordinates Ingested'}
             </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;" id="live-freshness">
               ${loc ? `Accuracy: ±${loc.accuracy}m • Freshness: ${loc.freshnessMinutes} mins ago` : 'Awaiting device GPS fix'}
@@ -958,7 +958,7 @@ const pages = {
                 ${geofences.map(gf => `
                   <tr>
                     <td><strong>${escapeHtml(gf.name)}</strong></td>
-                    <td>${gf.latitude.toFixed(4)}°, ${gf.longitude.toFixed(4)}°</td>
+                    <td>${Number(gf.latitude || 0).toFixed(4)}°, ${Number(gf.longitude || 0).toFixed(4)}°</td>
                     <td>${gf.radiusMeters} meters</td>
                     <td>
                       <button class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="window.__FG.deleteGeofence('${gf.id}')">Delete</button>
@@ -1459,7 +1459,7 @@ wsClient.on('location_update', (msg) => {
   const coordsElem = document.getElementById('live-coords');
   const freshElem = document.getElementById('live-freshness');
   if (coordsElem && freshElem) {
-    coordsElem.innerText = `${msg.latitude.toFixed(4)}° N, ${msg.longitude.toFixed(4)}° E`;
+    coordsElem.innerText = `${Number(msg.latitude || 0).toFixed(4)}° N, ${Number(msg.longitude || 0).toFixed(4)}° E`;
     freshElem.innerText = `Accuracy: ±${msg.accuracy}m • Real-time WebSocket Stream`;
     showToast('Real-time location updated via WebSocket', 'info');
   }
