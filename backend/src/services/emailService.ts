@@ -3,15 +3,7 @@ import * as tls from 'tls';
 
 export class EmailService {
   static async sendOtpEmail(to: string, otp: string, purpose: 'REGISTER' | 'RESET'): Promise<void> {
-    const host = process.env.SMTP_HOST || 'smtp.gmail.com';
-    const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 465;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-
-    if (!user || !pass) {
-      throw new Error('Email service is not configured (SMTP_USER / SMTP_PASS missing on server)');
-    }
-
+    const resendKey = process.env.RESEND_API_KEY;
     const subject =
       purpose === 'REGISTER'
         ? 'FamilyGuard - Verify Your Email (OTP)'
@@ -21,6 +13,37 @@ export class EmailService {
       purpose === 'REGISTER'
         ? `Your FamilyGuard registration OTP is: ${otp}\n\nThis code expires in 10 minutes.`
         : `Your FamilyGuard password reset OTP is: ${otp}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.`;
+
+    if (resendKey) {
+      const fromEmail = process.env.RESEND_FROM || 'FamilyGuard <onboarding@resend.dev>';
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [to],
+          subject,
+          text: bodyText,
+        }),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`Resend API Error (${resp.status}): ${errText}`);
+      }
+      return;
+    }
+
+    const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+    const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 465;
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+
+    if (!user || !pass) {
+      throw new Error('Email service is not configured (RESEND_API_KEY or SMTP_USER/SMTP_PASS missing on server)');
+    }
 
     const message = [
       `From: "FamilyGuard" <${user}>`,
