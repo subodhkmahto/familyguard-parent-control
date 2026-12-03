@@ -1424,6 +1424,12 @@ function updateHeaderUser() {
 async function initializeAuthenticatedSession() {
   state.user = ApiClient.getCurrentUser();
   updateHeaderUser();
+  let savedFamilyId = null;
+  try { savedFamilyId = sessionStorage.getItem('fg_active_family_id'); } catch (_) {}
+  if (savedFamilyId && ApiClient.getAccessToken()) {
+    state.activeFamilyId = savedFamilyId;
+    wsClient.connect(savedFamilyId);
+  }
   await loadFamilyMetadata();
 }
 
