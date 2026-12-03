@@ -197,18 +197,28 @@ window.__FG = {
   async openPairDeviceModal(childId, childName) {
     try {
       const pairing = await ApiClient.post(`/families/${state.activeFamilyId}/children/${childId}/pair`, {});
+      const code = pairing.code || pairing.pairingCode || '------';
+      const pairLink = `${window.location.origin}/?pair=${encodeURIComponent(code)}&family=${encodeURIComponent(state.activeFamilyId)}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(pairLink)}`;
       openModal(
         `Pair Device for ${escapeHtml(childName)}`,
         `
-          <div style="text-align: center; padding: 1rem 0;">
-            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
+          <div style="text-align: center; padding: 0.75rem 0;">
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.75rem;">
               Enter this 6-digit numerical pairing code into the <strong>FamilyGuard Child App</strong> on the child's Android phone:
             </p>
-            <div style="font-size: 3rem; font-weight: 800; letter-spacing: 0.5rem; color: var(--primary); margin: 1.5rem 0; font-family: monospace;">
-              ${pairing.pairingCode}
+            <div style="font-size: 2.5rem; font-weight: 800; letter-spacing: 0.45rem; color: var(--primary); margin: 1rem 0; font-family: monospace;">
+              ${escapeHtml(code)}
+            </div>
+            <div style="margin: 1rem 0;">
+              <img src="${qrUrl}" alt="Pairing QR Code" style="width: 160px; height: 160px; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #fff;" />
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin: 0.75rem 0;">
+              <input type="text" id="pair-link-input" class="form-input" value="${escapeHtml(pairLink)}" readonly style="font-size: 0.8rem;">
+              <button type="button" class="btn btn-outline" style="white-space: nowrap;" onclick="navigator.clipboard.writeText(document.getElementById('pair-link-input').value); window.showToast ? showToast('Pairing link copied!', 'success') : null;">Copy Link</button>
             </div>
             <span class="status-pill status-warning">⏳ Valid for 5 minutes</span>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 1rem;">
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">
               Pairing uses a single-use cryptographic nonce. Once entered, the device receives an encrypted device JWT.
             </p>
           </div>
