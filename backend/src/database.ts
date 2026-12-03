@@ -64,8 +64,43 @@ export class Database {
 
       Database.instance = db;
       Database.migrate(db);
+
+      if (process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN) {
+        Database.replicateSchemaToTurso();
+      }
     }
     return Database.instance;
+  }
+
+  private static lastMigrationSql: string = '';
+
+  private static replicateSchemaToTurso(): void {
+    const tursoUrl = process.env.TURSO_DATABASE_URL;
+    const tursoToken = process.env.TURSO_AUTH_TOKEN;
+    if (!tursoUrl || !tursoToken || !Database.lastMigrationSql) return;
+
+    const httpUrl = tursoUrl.replace(/^libsql:\/\//, 'https://') + '/v2/pipeline';
+    const statements = Database.lastMigrationSql
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !s.startsWith('PRAGMA'));
+
+    const requests: any[] = statements.map((sql) => ({
+      type: 'execute',
+      stmt: { sql },
+    }));
+    requests.push({ type: 'close' });
+
+    fetch(httpUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tursoToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ requests }),
+    }).catch((err) => {
+      console.warn('[Turso Schema Replication Warning]', err?.message || err);
+    });
   }
 
   public static close(): void {
@@ -286,6 +321,7 @@ export class Database {
       END;
     `;
 
+    Database.lastMigrationSql = migrationSql;
     db.exec(migrationSql);
   }
 }
