@@ -5,13 +5,38 @@ import { CONFIG } from '../config.ts';
 import { EmailService } from './emailService.ts';
 import type { User, UserRole } from '../types.ts';
 
-const otpStore = new Map<string, { code: string; purpose: 'REGISTER' | 'RESET'; expiresAt: number }>();
-
 export class AuthService {
-  static async sendOtp(email: string, purpose: 'REGISTER' | 'RESET'): Promise<{ success: boolean; message: string }> {
+  static generateCaptcha(): { question: string; captchaToken: string } {
+    const a = Math.floor(1 + Math.random() * 15);
+    const b = Math.floor(1 + Math.random() * 15);
+    const answer = String(a + b);
+    const captchaToken = CryptoUtil.signJwt({ answer }, CONFIG.JWT_SECRET, 300);
+    return { question: `${a} + ${b} = ?`, captchaToken };
+  }
+
+  static verifyCaptcha(captchaToken: string, userAnswer: string): void {
+    if (!captchaToken || !userAnswer) {
+      throw new Error('CAPTCHA verification is required');
+    }
+    const verified = CryptoUtil.verifyJwt<{ answer: string }>(captchaToken, CONFIG.JWT_SECRET);
+    if (!verified.valid || !verified.payload || String(userAnswer).trim() !== String(verified.payload.answer)) {
+      throw new Error('Invalid or expired CAPTCHA answer');
+    }
+  }
+
+  static async sendOtp(
+    email: string,
+    purpose: 'REGISTER' | 'RESET',
+    captchaToken?: string,
+    captchaAnswer?: string
+  ): Promise<{ success: boolean; message: string; expiresInSeconds: number }> {
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       throw new Error('Valid email address is required');
     }
+    if (captchaToken !== undefined || captchaAnswer !== undefined) {
+      this.verifyCaptcha(captchaToken || '', captchaAnswer || '');
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     const db = Database.getDb();
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
@@ -23,25 +48,45 @@ export class AuthService {
       throw new Error('No account found with this email');
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    otpStore.set(`${purpose}:${normalizedEmail}`, {
-      code,
-      purpose,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-    });
+    const nowIso = new Date().toISOString();
+    const existingOtp = db
+      .prepare(
+        'SELECT code, expires_at FROM email_otps WHERE email = ? AND purpose = ? AND verified = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 1'
+      )
+      .get(normalizedEmail, purpose, nowIso) as any;
+
+    let code: string;
+    let expiresInSeconds = 180;
+
+    if (existingOtp) {
+      code = existingOtp.code;
+      expiresInSeconds = Math.max(1, Math.floor((new Date(existingOtp.expires_at).getTime() - Date.now()) / 1000));
+    } else {
+      code = String(Math.floor(100000 + Math.random() * 900000));
+      const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
+      db.prepare(
+        'INSERT INTO email_otps (id, email, purpose, code, verified, expires_at, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)'
+      ).run(CryptoUtil.generateId(), normalizedEmail, purpose, code, expiresAt, nowIso);
+    }
 
     await EmailService.sendOtpEmail(normalizedEmail, code, purpose);
-    return { success: true, message: `OTP sent to ${normalizedEmail}` };
+    return { success: true, message: `OTP sent to ${normalizedEmail} (valid for 3 minutes)`, expiresInSeconds };
   }
 
   static verifyOtp(email: string, otp: string, purpose: 'REGISTER' | 'RESET'): boolean {
     const normalizedEmail = email.trim().toLowerCase();
-    const key = `${purpose}:${normalizedEmail}`;
-    const entry = otpStore.get(key);
-    if (!entry || entry.expiresAt < Date.now() || entry.code !== String(otp).trim()) {
+    const db = Database.getDb();
+    const nowIso = new Date().toISOString();
+    const row = db
+      .prepare(
+        'SELECT id, code FROM email_otps WHERE email = ? AND purpose = ? AND verified = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 1'
+      )
+      .get(normalizedEmail, purpose, nowIso) as any;
+
+    if (!row || row.code !== String(otp).trim()) {
       throw new Error('Invalid or expired OTP');
     }
-    otpStore.delete(key);
+    db.prepare('UPDATE email_otps SET verified = 1 WHERE id = ?').run(row.id);
     return true;
   }
 

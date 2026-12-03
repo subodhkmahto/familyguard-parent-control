@@ -38,9 +38,14 @@ export class ApiRouter {
       const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
 
       // 1. PUBLIC AUTH ROUTES
+      if (pathname === '/api/v1/auth/captcha' && method === 'GET') {
+        this.sendJson(res, 200, AuthService.generateCaptcha());
+        return;
+      }
+
       if (pathname === '/api/v1/auth/send-otp' && method === 'POST') {
         const purpose = body.purpose === 'RESET' ? 'RESET' : 'REGISTER';
-        const result = await AuthService.sendOtp(body.email, purpose);
+        const result = await AuthService.sendOtp(body.email, purpose, body.captchaToken, body.captchaAnswer);
         this.sendJson(res, 200, result);
         return;
       }

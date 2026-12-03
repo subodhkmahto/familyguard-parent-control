@@ -1248,11 +1248,20 @@ const pages = {
 
       <form id="forgot-form" style="display: none;" onsubmit="window.__FG.handleForgotPassword(event)">
         <div class="form-group">
+          <label class="form-label">CAPTCHA Verification</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <span id="forgot-captcha-question" style="font-weight: 600; padding: 0.45rem 0.75rem; background: #f1f5f9; border-radius: 6px; white-space: nowrap;">Loading...</span>
+            <input type="text" id="forgot-captcha-answer" class="form-input" placeholder="Answer" required>
+            <button type="button" class="btn btn-outline" onclick="window.__FG.loadCaptcha()" title="Refresh CAPTCHA">↻</button>
+          </div>
+        </div>
+        <div class="form-group">
           <label class="form-label">Registered Email Address</label>
           <div style="display: flex; gap: 0.5rem;">
             <input type="email" id="forgot-email" class="form-input" placeholder="parent@familyguard.io" required>
             <button type="button" class="btn btn-outline" style="white-space: nowrap;" onclick="window.__FG.sendAuthOtp('RESET')">Send OTP</button>
           </div>
+          <small id="forgot-otp-timer" style="color: var(--primary); font-weight: 500; display: none;"></small>
         </div>
         <div class="form-group">
           <label class="form-label">6-Digit Email OTP</label>
@@ -1274,11 +1283,20 @@ const pages = {
           <input type="text" id="reg-name" class="form-input" placeholder="e.g. Sarah Jenkins" required>
         </div>
         <div class="form-group">
+          <label class="form-label">CAPTCHA Verification</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <span id="reg-captcha-question" style="font-weight: 600; padding: 0.45rem 0.75rem; background: #f1f5f9; border-radius: 6px; white-space: nowrap;">Loading...</span>
+            <input type="text" id="reg-captcha-answer" class="form-input" placeholder="Answer" required>
+            <button type="button" class="btn btn-outline" onclick="window.__FG.loadCaptcha()" title="Refresh CAPTCHA">↻</button>
+          </div>
+        </div>
+        <div class="form-group">
           <label class="form-label">Email Address</label>
           <div style="display: flex; gap: 0.5rem;">
             <input type="email" id="reg-email" class="form-input" placeholder="sarah@familyguard.io" required>
             <button type="button" class="btn btn-outline" style="white-space: nowrap;" onclick="window.__FG.sendAuthOtp('REGISTER')">Send OTP</button>
           </div>
+          <small id="reg-otp-timer" style="color: var(--primary); font-weight: 500; display: none;"></small>
         </div>
         <div class="form-group">
           <label class="form-label">Email Verification OTP</label>
@@ -1335,6 +1353,7 @@ export async function navigateTo(pageKey) {
     container.innerHTML = renderedHtml;
     if (pageKey === 'auth') {
       window.__FG.initGoogleAuth();
+      window.__FG.loadCaptcha();
     }
   } catch (err) {
     container.innerHTML = renderError(err.message, 'window.reloadCurrentPage');
@@ -1492,18 +1511,67 @@ window.__FG = {
     }
   },
 
+  captchaToken: null,
+  otpTimerInterval: null,
+
+  async loadCaptcha() {
+    try {
+      const data = await ApiClient.get('/auth/captcha');
+      this.captchaToken = data.captchaToken;
+      const regQ = document.getElementById('reg-captcha-question');
+      const forgotQ = document.getElementById('forgot-captcha-question');
+      if (regQ) regQ.innerText = data.question;
+      if (forgotQ) forgotQ.innerText = data.question;
+    } catch (_) {}
+  },
+
+  startOtpCountdown(elementId, seconds) {
+    if (this.otpTimerInterval) clearInterval(this.otpTimerInterval);
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    let remaining = seconds;
+    el.style.display = 'block';
+    const updateText = () => {
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(remaining % 60).padStart(2, '0');
+      el.innerText = remaining > 0 ? `OTP expires in ${mins}:${secs}` : 'OTP expired. Click Send OTP again.';
+    };
+    updateText();
+    this.otpTimerInterval = setInterval(() => {
+      remaining -= 1;
+      updateText();
+      if (remaining <= 0) {
+        clearInterval(this.otpTimerInterval);
+        this.otpTimerInterval = null;
+      }
+    }, 1000);
+  },
+
   async sendAuthOtp(purpose) {
     const emailInput = document.getElementById(purpose === 'RESET' ? 'forgot-email' : 'reg-email');
+    const captchaInput = document.getElementById(purpose === 'RESET' ? 'forgot-captcha-answer' : 'reg-captcha-answer');
     const email = emailInput?.value.trim();
+    const captchaAnswer = captchaInput?.value.trim();
     if (!email) {
       showToast('Please enter your email address first', 'warning');
       return;
     }
+    if (!captchaAnswer) {
+      showToast('Please solve the CAPTCHA first', 'warning');
+      return;
+    }
     try {
-      const res = await ApiClient.post('/auth/send-otp', { email, purpose });
+      const res = await ApiClient.post('/auth/send-otp', {
+        email,
+        purpose,
+        captchaToken: this.captchaToken,
+        captchaAnswer,
+      });
       showToast(res.message || 'OTP sent to your email', 'success');
+      this.startOtpCountdown(purpose === 'RESET' ? 'forgot-otp-timer' : 'reg-otp-timer', res.expiresInSeconds || 180);
     } catch (e) {
       showToast('Failed to send OTP: ' + e.message, 'danger');
+      this.loadCaptcha();
     }
   },
 

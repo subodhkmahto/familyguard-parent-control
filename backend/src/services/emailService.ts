@@ -11,8 +11,8 @@ export class EmailService {
 
     const bodyText =
       purpose === 'REGISTER'
-        ? `Your FamilyGuard registration OTP is: ${otp}\n\nThis code expires in 10 minutes.`
-        : `Your FamilyGuard password reset OTP is: ${otp}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.`;
+        ? `Your FamilyGuard registration OTP is: ${otp}\n\nThis code expires in 3 minutes.`
+        : `Your FamilyGuard password reset OTP is: ${otp}\n\nThis code expires in 3 minutes. If you did not request this, ignore this email.`;
 
     if (resendKey) {
       const fromEmail = process.env.RESEND_FROM || 'FamilyGuard <onboarding@resend.dev>';

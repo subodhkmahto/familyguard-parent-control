@@ -154,6 +154,16 @@ export class Database {
         created_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS email_otps (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        purpose TEXT NOT NULL CHECK(purpose IN ('REGISTER', 'RESET')),
+        code TEXT NOT NULL,
+        verified INTEGER NOT NULL DEFAULT 0,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS child_profiles (
         id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
