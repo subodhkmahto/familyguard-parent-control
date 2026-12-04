@@ -57,6 +57,28 @@ class FamilyGuardSupervisionService : Service() {
                             ChildApiClient.reportLocation(loc.latitude, loc.longitude, loc.accuracy.toDouble())
                         }
                     }
+
+                    // Report foreground app usage via UsageStatsManager if Usage Access is granted
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP_MR1) {
+                        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? android.app.usage.UsageStatsManager
+                        val end = System.currentTimeMillis()
+                        val start = end - 24L * 60L * 60L * 1000L
+                        val stats = usm?.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, start, end)
+                        if (!stats.isNullOrEmpty()) {
+                            val topApps = stats
+                                .filter { it.totalTimeInForeground > 60_000L }
+                                .sortedByDescending { it.totalTimeInForeground }
+                                .take(10)
+                            if (topApps.isNotEmpty()) {
+                                val dateStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                                val jsonItems = topApps.joinToString(",") { s ->
+                                    val mins = (s.totalTimeInForeground / 60_000L).toInt()
+                                    """{"packageName":"${s.packageName}","appName":"${s.packageName.substringAfterLast('.')}","durationMinutes":$mins,"date":"$dateStr"}"""
+                                }
+                                ChildApiClient.reportAppUsage("[$jsonItems]")
+                            }
+                        }
+                    }
                 } catch (_: Exception) {}
                 delay(30_000) // 30 second telemetry interval
             }

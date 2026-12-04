@@ -86,6 +86,17 @@ object ChildApiClient {
         }
     }
 
+    suspend fun reportAppUsage(recordsJsonArray: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val body = """{"records":$recordsJsonArray}""".toRequestBody(JSON_MEDIA)
+            val req = requestBuilder("/devices/usage").post(body).build()
+            val resp = client.newCall(req).execute()
+            Result.success(resp.isSuccessful)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun uploadApprovedPhoto(title: String, mimeType: String, base64Data: String): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val body = """{"title":"$title","mimeType":"$mimeType","fileSize":1024,"mediaData":"$base64Data"}""".toRequestBody(JSON_MEDIA)
