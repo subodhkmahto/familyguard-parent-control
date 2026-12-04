@@ -931,6 +931,8 @@ const pages = {
         ApiClient.get(`/families/${state.activeFamilyId}/children/${state.activeChildId}/geofences`).catch(() => []),
       ]);
 
+      const coords = loc?.location || loc;
+      const hasCoords = coords && typeof coords.latitude === 'number' && typeof coords.longitude === 'number';
       return `
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -941,10 +943,10 @@ const pages = {
           <div style="background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 2rem; margin: 1.5rem 0; text-align: center;">
             <div style="font-size: 3rem; margin-bottom: 0.5rem;">📍</div>
             <div style="font-size: 1.5rem; font-weight: 700;" id="live-coords">
-              ${loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number' ? `${loc.latitude.toFixed(4)}° N, ${loc.longitude.toFixed(4)}° E` : 'No Coordinates Ingested'}
+              ${hasCoords ? `${coords.latitude.toFixed(4)}° N, ${coords.longitude.toFixed(4)}° E` : 'No Coordinates Ingested'}
             </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;" id="live-freshness">
-              ${loc ? `Accuracy: ±${loc.accuracy}m • Freshness: ${loc.freshnessMinutes} mins ago` : 'Awaiting device GPS fix'}
+              ${hasCoords ? `Accuracy: ±${coords.accuracy ?? 0}m • Freshness: ${loc?.freshnessMinutes ?? 0} mins ago` : 'Awaiting device GPS fix'}
             </p>
           </div>
 
